@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photobooth Calendar 2570</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+Thai:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style id="pageStyle">@page{size:4in 6in;margin:0}</style>
+<style>
+:root{--red:#d7191c;--blue:#1f3c88;--cream:#fffdf8;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans Thai',sans-serif;background:#1b1b24;color:#fff;min-height:100vh}
+header{padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #333}
+header h1{font-size:18px;flex:1}
+button{font-family:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:700}
+select{font-family:inherit;font-size:13px;padding:4px 6px;border-radius:6px}
+.btn-main{background:var(--red);color:#fff}
+.btn-sub{background:#2e2e3b;color:#fff}
+.btn-ok{background:#3ddc84;color:#111}
+.btn-main:disabled,.btn-sub:disabled,.btn-ok:disabled{opacity:.5;cursor:wait}
+.btn-s{padding:6px 10px;font-size:12px;border-radius:8px}
+.hide{display:none!important}
+main{display:flex;gap:22px;padding:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.panel{display:flex;flex-direction:column;gap:12px;align-items:center}
+.box{background:#24242f;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;width:100%;max-width:576px}
+.box h3{font-size:14px}
+.col{display:flex;flex-direction:column;gap:10px}
+/* กล้อง */
+#cam{position:relative;width:384px;max-width:100%;aspect-ratio:3.76/2.15;background:#000;border-radius:14px;overflow:hidden}
+#cam video,#live{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 120px Anton,sans-serif;color:#fff;text-shadow:0 0 20px #000;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:14px;color:#ccc}
+#filters{display:flex;gap:8px;flex-wrap:wrap;width:384px;max-width:100%}
+.chip{background:#2e2e3b;color:#fff;font-size:12px;padding:6px 11px;border-radius:20px}
+.chip.on{background:#fff;color:#111}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:13px;align-items:center}
+#months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;width:384px;max-width:100%}
+#months button{padding:7px 0;background:#2e2e3b;color:#fff;font-size:12px;border-radius:6px;position:relative}
+#months button.on{background:#fff;color:#111}
+#months button.done::after,#pick button.has::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#3ddc84}
+/* เลือกรูปแบบ / เดือน */
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg label{flex:1;min-width:170px;background:#2e2e3b;padding:9px 11px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center}
+.seg label:has(input:checked){background:#fff;color:#111}
+#pick{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+#pick button{padding:8px 0;font-size:12px;background:#2e2e3b;color:#999;border-radius:8px;position:relative}
+#pick button.on{background:var(--red);color:#fff}
+#pickInfo{font-size:12px;color:#aaa;line-height:1.6}
+
+/* ตัวอย่าง */
+.pwrap{width:384px;height:576px;box-shadow:0 8px 30px #0008;flex:none}
+.pwrap.land{width:576px;height:384px}
+@media (max-width:620px){.pwrap.land{zoom:.6}}
+
+/* ===== หน้า 4x6 แนวตั้ง 1 เดือน ===== */
+.page{width:4in;height:6in;background:var(--cream);position:relative;overflow:hidden;color:#000}
+.photos{position:absolute;left:.12in;right:.12in;top:.6in;height:2.15in;display:flex;gap:.08in}
+.slot{flex:1;background:#e9e4da center/cover no-repeat;position:relative}
+.edit .slot{cursor:pointer;outline:1px dashed #b9b1a3}
+.edit .slot.active{outline:2px solid #3ddc84}
+.edit .slot.empty::after{content:"📷 คลิกเพื่อถ่าย • 🖼 หรือลากรูปมาวาง";position:absolute;left:0;right:0;top:45%;text-align:center;font-size:11px;color:#9a9284}
+.slot.drag{outline:3px solid #3ddc84!important}
+.tools{position:absolute;right:4px;bottom:4px;display:flex;gap:3px;z-index:3}
+.tools button{padding:3px 7px;font-size:11px;border-radius:6px;background:#000000aa;color:#fff}
+.cal{position:absolute;left:.12in;right:.12in;top:2.85in;bottom:.12in;border:2px solid var(--red);box-shadow:0 0 0 2px var(--cream),0 0 0 3px var(--red);padding:3px;display:flex;flex-direction:column}
+.head{display:flex;align-items:center;justify-content:space-between;height:.38in;color:var(--blue)}
+.head .en{font-weight:800;font-size:10.5pt;line-height:1.05}
+.head small{display:block;font-size:5pt;color:var(--red);font-weight:700}
+.head .pill{background:var(--red);color:#fff;font-family:Anton,sans-serif;font-size:17pt;border-radius:20px;min-width:.62in;text-align:center;line-height:1.15}
+.head .th{font-weight:800;font-size:10.5pt;text-align:right;line-height:1.05}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);background:var(--blue);color:#fff;font-size:4.6pt;font-weight:700;text-align:center}
+.dow div{padding:1px 0;line-height:1.15}.dow div:first-child{background:var(--red)}
+.grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;border-left:1px solid var(--blue);border-top:1px solid var(--blue)}
+.c{border-right:1px solid var(--blue);border-bottom:1px solid var(--blue);position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.c b{font-family:Anton,sans-serif;font-weight:400;font-size:15pt;line-height:1;color:var(--blue)}
+.c.red b{color:var(--red)}
+.c i{font-style:normal;font-size:3.9pt;line-height:1;color:var(--red);font-weight:700;margin-top:1px;min-height:4pt;white-space:nowrap}
+.c.thai i{color:var(--blue)}
+.c .dot{position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:50%;background:#e3a008;border:.6px solid #a06b00}
+.c.loy{background:#fff1c9}.c.big{background:#ffe3e3}
+.legend{margin-top:3px;font-size:4.8pt;line-height:1.35;color:var(--blue);display:flex;flex-wrap:wrap;gap:0 8px;min-height:.38in;align-content:flex-start}
+.legend b{color:var(--red)}
+.legend .k{width:100%;color:#555;font-size:4.3pt}
+.legend .k s{display:inline-block;width:5px;height:5px;border-radius:50%;background:#e3a008;border:.6px solid #a06b00;vertical-align:middle}
+
+/* ===== 4x6 แนวนอน แบ่งครึ่ง (2 เดือน) ===== */
+.sheet{width:6in;height:4in;background:var(--cream);position:relative;overflow:hidden;display:flex;color:#000}
+.sheet .cut{position:absolute;left:50%;top:.06in;bottom:.06in;border-left:1px dashed #cfc6b6;pointer-events:none}
+.half{width:3in;height:4in;position:relative;flex:none}
+.half .photos{left:.1in;right:.1in;top:.1in;height:1.52in}
+.half .cal{left:.1in;right:.1in;top:1.74in;bottom:.1in;border-width:1.5px;box-shadow:0 0 0 1.5px var(--cream),0 0 0 2.3px var(--red);padding:2px}
+.half .head{height:.27in}
+.half .head .en,.half .head .th{font-size:7.2pt}
+.half .head small{font-size:3.6pt}
+.half .head .pill{font-size:12pt;min-width:.44in}
+.half .dow{font-size:3.3pt}
+.half .c b{font-size:10.5pt}
+.half .c i{font-size:2.8pt;min-height:3pt;margin-top:.5px}
+.half .c .dot{width:3.5px;height:3.5px;right:1.5px;top:1.5px;border-width:.4px}
+.half .legend{font-size:3.5pt;min-height:.24in;gap:0 5px;margin-top:2px}
+.half .legend .k{font-size:3.1pt}
+.half .legend .k s{width:3.5px;height:3.5px;border-width:.4px}
+.edit .half{cursor:pointer}
+.edit .half.cur::before{content:"";position:absolute;inset:2px;border:2px solid #3ddc84;border-radius:4px;pointer-events:none;z-index:4}
+.edit .half .slot.empty::after{font-size:9px}
+
+/* ===== 4x6 แนวตั้ง ครบ 12 เดือนในแผ่นเดียว ===== */
+.yr{width:4in;height:6in;background:var(--cream);position:relative;overflow:hidden;color:#000}
+.yr .photos{left:.12in;right:.12in;top:.12in;height:1.85in;gap:.06in}
+.edit.yr .slot.empty::after{font-size:10px;padding:0 6px;top:38%}
+.ytitle{position:absolute;left:.12in;right:.12in;top:2.03in;height:.34in;display:flex;align-items:center;gap:7px;border-top:2px solid var(--red);border-bottom:2px solid var(--red);color:var(--blue)}
+.ytitle .yy{font-family:Anton,sans-serif;font-size:19pt;line-height:1;color:var(--red)}
+.ytitle .yc b{display:block;font-size:8.5pt;font-weight:800;line-height:1.15}
+.ytitle .yc small{display:block;font-size:4.4pt;font-weight:700;color:var(--red);line-height:1.2}
+.ytitle .yl{margin-left:auto;display:grid;grid-template-columns:auto auto;gap:1px 7px;font-size:4pt;color:#555;font-weight:700}
+.ytitle .yl span{display:flex;align-items:center;gap:2px;white-space:nowrap}
+.ytitle .yl i{display:inline-block;width:6px;height:5px;border-radius:1px;border:.5px solid #0002}
+.ytitle .yl i.sw-red{background:var(--red)}
+.ytitle .yl i.sw-cn{background:#e3eafb}
+.ytitle .yl i.sw-loy{background:#ffe9a8}
+.ytitle .yl i.sw-wp{width:4px;height:4px;border-radius:50%;background:#e3a008}
+.m12{position:absolute;left:.12in;right:.12in;top:2.45in;bottom:.12in;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:.06in .07in}
+.mm{display:flex;flex-direction:column;border:1px solid var(--red);border-radius:3px;padding:2px;background:#fff;min-height:0;overflow:hidden}
+.mh{display:flex;align-items:center;gap:3px;height:11px;color:var(--blue);flex:none}
+.mh .n{background:var(--red);color:#fff;font-family:Anton,sans-serif;font-weight:400;font-size:6.2pt;line-height:1.25;border-radius:5px;min-width:14px;text-align:center;padding:0 2px}
+.mh .t{font-weight:800;font-size:5.6pt;line-height:1}
+.mh .e{margin-left:auto;font-size:3.6pt;font-weight:700;color:var(--red);line-height:1;white-space:nowrap}
+.md{display:grid;grid-template-columns:repeat(7,1fr);background:var(--blue);color:#fff;font-size:3.3pt;font-weight:700;text-align:center;line-height:1.55;margin-top:1px;flex:none}
+.md span:first-child{background:var(--red)}
+.mg{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);min-height:0}
+.mg span{position:relative;display:flex;align-items:center;justify-content:center;font-family:Anton,sans-serif;font-size:5.4pt;line-height:1;color:var(--blue)}
+.mg span.r{color:var(--red)}
+.mg span.cn{background:#e3eafb}
+.mg span.loy{background:#ffe9a8}
+.mg span.big{background:#ffd3d3}
+.mg span i{position:absolute;right:1px;top:1px;width:2.6px;height:2.6px;border-radius:50%;background:#e3a008}
+
+#offscreen{position:fixed;left:-9999px;top:0}
+#printArea{display:none}
+@media print{
+  body.printing>*:not(#printArea){display:none!important}
+  body.printing{background:#fff}
+  body.printing #printArea{display:block}
+  #printArea>section{break-after:page;page-break-after:always}
+  #printArea>section:last-child{break-after:auto;page-break-after:auto}
+  #printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>📸 Photobooth Calendar 2570 (2027)</h1>
+  <label class="row"><input type="checkbox" id="auto" checked> เลื่อนไปช่องถัดไปอัตโนมัติ</label>
+  <label class="row"><input type="checkbox" id="mirror" checked> กลับด้านแบบกระจก</label>
+  <button class="btn-sub" id="btnClear">ล้างภาพทั้งหมด</button>
+</header>
+
+<main>
+  <!-- ซ้าย: กล้อง + ใส่รูป -->
+  <div class="panel">
+    <div id="cam">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="live" width="460" height="263"></canvas>
+      <div id="camMsg">กำลังเปิดกล้อง… กรุณากดอนุญาต</div>
+      <div id="count"></div><div id="flash"></div>
+    </div>
+    <div id="filters"></div>
+    <div class="row">
+      <button class="btn-main" id="btnShoot">📷 ถ่ายรูป</button>
+      <button class="btn-sub" id="btnFlip">🔄 สลับกล้อง</button>
+    </div>
+    <div class="row">
+      <button class="btn-sub" id="btnUp">🖼 เลือกรูปจากเครื่อง</button>
+      <button class="btn-sub" id="btnUpMany">🗂 เลือกหลายรูป</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="upFilter" checked> ใส่ฟิลเตอร์ที่เลือกกับรูปจากเครื่องด้วย</label>
+    </div>
+    <div class="row">นับถอยหลัง
+      <select id="timer"><option>3</option><option>5</option><option>2</option></select> วินาที
+    </div>
+    <input type="file" id="fileOne" accept="image/*" hidden>
+    <input type="file" id="fileMany" accept="image/*" multiple hidden>
+  </div>
+
+  <!-- ขวา: ตัวอย่าง + บันทึก -->
+  <div class="panel">
+    <div id="months"></div>
+    <div class="pwrap" id="preview"></div>
+    <div class="row" id="status" style="color:#aaa">แตะช่องรูปเพื่อถ่าย • กด 🖼 เพื่อเลือกรูป • ลากไฟล์มาวางได้</div>
+
+    <div class="box">
+      <h3>รูปแบบกระดาษ</h3>
+      <div class="seg">
+        <label><input type="radio" name="layout" value="full"> 4×6 แนวตั้ง · 1 เดือน/แผ่น</label>
+        <label><input type="radio" name="layout" value="mini"> 4×6 แนวนอน แบ่งครึ่ง · 2 เดือน/แผ่น</label>
+        <label><input type="radio" name="layout" value="year"> 4×6 แนวตั้ง · ครบ 12 เดือนในแผ่นเดียว</label>
+      </div>
+
+      <div id="yearOpt" class="row" style="justify-content:flex-start">
+        จำนวนรูปบนแผ่นรวม
+        <select id="yearN">
+          <option value="1">1 รูปใหญ่</option>
+          <option value="2">2 รูป</option>
+          <option value="3">3 รูป</option>
+          <option value="4">4 รูป</option>
+        </select>
+      </div>
+
+      <div id="pickWrap" class="col">
+        <h3>เลือกเดือนที่จะบันทึก</h3>
+        <div id="pick"></div>
+        <div class="row" style="justify-content:flex-start">
+          <button class="btn-sub btn-s" id="pickAll">ทั้งหมด</button>
+          <button class="btn-sub btn-s" id="pickNone">ไม่เลือก</button>
+          <button class="btn-sub btn-s" id="pickCur">เฉพาะเดือนนี้</button>
+          <button class="btn-sub btn-s" id="pickPhoto">เฉพาะเดือนที่มีรูป</button>
+        </div>
+      </div>
+
+      <div id="pickInfo"></div>
+      <div class="row">
+        <button class="btn-main" id="btnPdf">⬇ บันทึก PDF</button>
+        <button class="btn-ok" id="btnJpg">⬇ JPG แยกแผ่น</button>
+        <button class="btn-sub" id="btnPrint">🖨 พิมพ์</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="offscreen"></div>
+<div id="printArea"></div>
+
+<script>
+/* ================= ข้อมูลปฏิทิน ================= */
+const YEAR=2027,BE=2570;
+const TH=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const TH_S=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const EN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const CN=["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
+/* วันพระ (ค่าประมาณ ตรวจกับ myhora.com แล้วแก้ได้) */
+const WANPHRA={1:[1,7,15,22,30],2:[5,14,21,28],3:[7,15,22,30],4:[5,13,20,28],5:[5,13,20,28],6:[3,12,19,27],7:[3,11,18,26],8:[1,10,17,25,31],9:[8,15,23,30],10:[8,15,22,29],11:[6,13,21,27],12:[5,12,20,27]};
+/* ชนิด: h=วันหยุดไทย c=วันจีน o=อื่นๆ l=ลอยกระทง */
+const EVENTS={
+1:[[1,"ปีใหม่","h"],[9,"วันเด็ก","o"]],
+2:[[4,"วันจ่าย","c"],[5,"วันไหว้","c"],[6,"ตรุษจีน","c"],[14,"วาเลนไทน์","o"],[20,"หยวนเซียว","c"],[21,"มาฆบูชา","h"],[22,"ชดเชย","h"]],
+3:[],
+4:[[5,"เชงเม้ง","c"],[6,"จักรี","h"],[13,"สงกรานต์","h"],[14,"สงกรานต์","h"],[15,"สงกรานต์","h"]],
+5:[[1,"แรงงาน","h"],[4,"ฉัตรมงคล","h"],[20,"วิสาขบูชา","h"]],
+6:[[3,"พระราชินี","h"]],
+7:[[18,"อาสาฬหบูชา","h"],[19,"เข้าพรรษา","h"],[20,"ชดเชย","h"],[28,"ร.10","h"]],
+8:[[12,"วันแม่","h"],[16,"สารทจีน","c"]],
+9:[[15,"ไหว้จันทร์","c"]],
+10:[[1,"เริ่มกินเจ","c"],[13,"ร.9","h"],[15,"ออกพรรษา","o"],[23,"ปิยมหาราช","h"]],
+11:[[13,"ลอยกระทง","l"]],
+12:[[5,"วันพ่อ","h"],[10,"รัฐธรรมนูญ","h"],[22,"ตงจื้อ","c"],[31,"สิ้นปี","h"]]};
+const LEGEND={
+1:["1 ปีใหม่","9 วันเด็ก","1 ม.ค. ยังเป็นปีมะเมีย (จีน)"],
+2:["4 วันจ่าย • 5 วันไหว้ • <b>6 ตรุษจีน</b>","14 วาเลนไทน์","20 หยวนเซียว (元宵)","21 มาฆบูชา • 22 ชดเชย"],
+3:["เดือนนี้ไม่มีวันหยุดนักขัตฤกษ์"],
+4:["5 เชงเม้ง (清明)","6 วันจักรี","13-15 สงกรานต์"],
+5:["1 วันแรงงาน","4 วันฉัตรมงคล","20 วิสาขบูชา"],
+6:["3 วันเฉลิมพระชนมพรรษา พระราชินี"],
+7:["18 อาสาฬหบูชา","19 เข้าพรรษา • 20 ชดเชย","28 เฉลิมพระชนมพรรษา ร.10"],
+8:["12 วันแม่แห่งชาติ","16 สารทจีน (中元)"],
+9:["15 ไหว้พระจันทร์ (中秋)"],
+10:["~1-9 เทศกาลกินเจ (九皇勝會)","13 วันนวมินทรมหาราช","15 ออกพรรษา","23 วันปิยมหาราช"],
+11:["<b>13 วันลอยกระทง</b> (ขึ้น 15 ค่ำ เดือน 12)"],
+12:["5 วันพ่อแห่งชาติ","10 วันรัฐธรรมนูญ","22 ตงจื้อ (冬至)","31 วันสิ้นปี"]};
+const DOW=[["อาทิตย์","日 SUN"],["จันทร์","一 MON"],["อังคาร","二 TUE"],["พุธ","三 WED"],["พฤหัส","四 THU"],["ศุกร์","五 FRI"],["เสาร์","六 SAT"]];
+const DOW_S=["อา","จ","อ","พ","พฤ","ศ","ส"];
+const zodiac=m=>m===1?"丙午年 ปีมะเมีย":m===2?"丙午 / 丁未":"丁未年 ปีมะแม";
+
+/* ================= ฟิลเตอร์ ================= */
+const FILTERS=[
+ {n:"Original",css:"none"},
+ {n:"Chic B&W",css:"grayscale(1) contrast(1.15) brightness(1.05)"},
+ {n:"Noir",css:"grayscale(1) contrast(1.6) brightness(.9)"},
+ {n:"Film Warm",css:"sepia(.3) saturate(1.25) contrast(1.05) hue-rotate(-8deg)"},
+ {n:"Vintage Fade",css:"sepia(.45) contrast(.9) brightness(1.1) saturate(.8)"},
+ {n:"Cool Blue",css:"saturate(1.1) hue-rotate(15deg) brightness(1.05) contrast(1.08)"},
+ {n:"Soft Pink",css:"brightness(1.12) saturate(1.15) sepia(.15) hue-rotate(-25deg) contrast(.95)"},
+ {n:"Y2K Pop",css:"saturate(1.8) contrast(1.12) hue-rotate(8deg) brightness(1.05)"},
+ {n:"Matcha",css:"sepia(.3) hue-rotate(40deg) saturate(1.1) brightness(1.05)"},
+ {n:"Red Duotone",css:"none",duo:{dark:[179,10,20],light:[255,245,240],lo:18,hi:237,grain:0}},
+ {n:"แดงปฏิทิน",css:"none",duo:{dark:[210,6,32],light:[255,244,236],lo:72,hi:205,grain:34}}
+];
+let curFilter=0, curMonth=1, curSlot=0, busy=false;
+const $=id=>document.getElementById(id);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function setStatus(t){$("status").textContent=t}
+
+/* ================= ตั้งค่า ================= */
+let cfg={layout:"full",pick:[1,2,3,4,5,6,7,8,9,10,11,12],yearN:1};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem("pb2570cfg")||"{}"))}catch(e){}
+if(!["full","mini","year"].includes(cfg.layout))cfg.layout="full";
+cfg.pick=(cfg.pick||[]).filter(m=>m>=1&&m<=12);
+cfg.yearN=Math.min(4,Math.max(1,+cfg.yearN||1));
+function saveCfg(){try{localStorage.setItem("pb2570cfg",JSON.stringify(cfg))}catch(e){}}
+const isYear=()=>cfg.layout==="year";
+// ช่องที่กำลังจะใส่รูป: เดือน 1-12 หรือ m=0 = แผ่นรวม 12 เดือน
+const target=()=>isYear()?{m:0,i:Math.min(curSlot,cfg.yearN-1)}:{m:curMonth,i:0};
+
+/* ================= เก็บรูป (IndexedDB) ================= */
+const DB={db:null,
+  async open(){
+    if(this.db)return this.db;
+    this.db=await new Promise((res,rej)=>{const r=indexedDB.open("pb2570",1);
+      r.onupgradeneeded=()=>r.result.createObjectStore("kv");
+      r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+    return this.db;
+  },
+  async get(k){const db=await this.open();return new Promise((res,rej)=>{
+    const r=db.transaction("kv").objectStore("kv").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async set(k,v){const db=await this.open();return new Promise((res,rej)=>{
+    const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+};
+const YEAR_SLOTS=4;
+let photos={}; // {0:[รูปแผ่นรวม x4], 1..12:[รูปเดือน, null]}
+function normPhotos(){
+  for(let m=1;m<=12;m++)photos[m]=photos[m]||[null,null];
+  photos[0]=photos[0]||[];
+  for(let i=0;i<YEAR_SLOTS;i++)photos[0][i]=photos[0][i]||null;
+}
+async function loadPhotos(){
+  let p=null;
+  try{p=await DB.get("photos")}catch(e){}
+  if(!p){try{p=JSON.parse(localStorage.getItem("pb2570")||"{}")}catch(e){p={}}}
+  photos=p||{};normPhotos();
+}
+async function save(){
+  try{await DB.set("photos",photos);localStorage.removeItem("pb2570")}
+  catch(e){
+    try{localStorage.setItem("pb2570",JSON.stringify(photos))}
+    catch(e2){setStatus("พื้นที่เก็บชั่วคราวเต็ม — ให้บันทึก PDF เก็บไว้")}
+  }
+}
+
+/* ================= สัดส่วนช่องรูป ================= */
+// เดือน: 1200x686 เหมือนเดิม | แผ่นรวม: คำนวณจากจำนวนรูป (พื้นที่รูป 3.76 x 1.85 นิ้ว, ช่องห่าง .06)
+function slotRatio(m){
+  if(m!==0)return 1200/686;
+  const n=cfg.yearN,w=(3.76-(n-1)*.06)/n;
+  return w/1.85;
+}
+const capSize=(r,L)=>r>=1?[L,Math.round(L/r)]:[Math.round(L*r),L];
+
+/* ================= สร้างหน้าปฏิทิน ================= */
+function slotHTML(m,i,edit){
+  const p=photos[m][i];
+  const tools=edit?`<div class="tools">
+      <button data-act="shoot" title="ถ่ายรูป">📷</button>
+      <button data-act="up" title="เลือกรูปจากเครื่อง">🖼</button>
+      ${p?'<button data-act="del" title="ลบรูป">✕</button>':""}
+    </div>`:"";
+  return `<div class="slot ${p?"":"empty"}" data-m="${m}" data-i="${i}" style="${p?`background-image:url(${p})`:""}">${tools}</div>`;
+}
+// 1 เดือนเต็ม (mini=true → ครึ่งแผ่น 3x4 นิ้ว)
+function buildMonth(m,edit,mini){
+  const first=new Date(YEAR,m-1,1).getDay(), days=new Date(YEAR,m,0).getDate();
+  const ev={};(EVENTS[m]||[]).forEach(([d,t,k])=>ev[d]={t,k});
+  const wp=new Set(WANPHRA[m]||[]);
+  let cells="";
+  for(let i=0;i<first;i++)cells+=`<div class="c"></div>`;
+  for(let d=1;d<=days;d++){
+    const dow=(first+d-1)%7,e=ev[d];
+    const red=dow===0||(e&&(e.k==="h"||e.k==="l"));
+    const cls=["c",red?"red":"",e&&e.k==="l"?"loy":"",e&&/ตรุษจีน/.test(e.t)?"big":"",e&&e.k==="c"?"thai":""].join(" ");
+    cells+=`<div class="${cls}">${wp.has(d)?'<span class="dot"></span>':''}<b>${d}</b><i>${e?e.t:""}</i></div>`;
+  }
+  const tot=first+days;for(let i=0;i<(7-tot%7)%7;i++)cells+=`<div class="c"></div>`;
+
+  const el=document.createElement(mini?"div":"section");
+  el.className=mini?"half":("page"+(edit?" edit":""));
+  el.dataset.m=m;
+  el.innerHTML=`
+  <div class="photos">${slotHTML(m,0,edit)}</div>
+  <div class="cal">
+    <div class="head">
+      <div class="en">${EN[m-1]} ${YEAR}<small>${zodiac(m)}</small></div>
+      <div class="pill">${m}</div>
+      <div class="th">${TH[m-1]} ${BE}<small>${CN[m-1]} • 二〇二七年</small></div>
+    </div>
+    <div class="dow">${DOW.map(([a,b])=>`<div>${a}<br>${b}</div>`).join("")}</div>
+    <div class="grid">${cells}</div>
+    <div class="legend">${(LEGEND[m]||[]).map(t=>`<span>${t}</span>`).join("")}<div class="k"><s></s> = วันพระ</div></div>
+  </div>`;
+  return el;
+}
+// ปฏิทินจิ๋ว 1 เดือน สำหรับแผ่นรวม 12 เดือน
+function miniMonth(m){
+  const first=new Date(YEAR,m-1,1).getDay(),days=new Date(YEAR,m,0).getDate();
+  const ev={};(EVENTS[m]||[]).forEach(([d,t,k])=>ev[d]={t,k});
+  const wp=new Set(WANPHRA[m]||[]);
+  let g="";
+  for(let i=0;i<42;i++){ // 6 แถวทุกเดือน ให้ทุกกล่องเท่ากัน
+    const d=i-first+1;
+    if(d<1||d>days){g+="<span></span>";continue}
+    const e=ev[d],cls=[];
+    if(i%7===0||(e&&(e.k==="h"||e.k==="l")))cls.push("r");
+    if(e&&e.k==="c")cls.push("cn");
+    if(e&&e.k==="l")cls.push("loy");
+    if(e&&/ตรุษจีน/.test(e.t))cls.push("big");
+    g+=`<span class="${cls.join(" ")}">${d}${wp.has(d)?"<i></i>":""}</span>`;
+  }
+  return `<div class="mm">
+    <div class="mh"><b class="n">${m}</b><b class="t">${TH[m-1]}</b><span class="e">${EN[m-1].slice(0,3).toUpperCase()} · ${CN[m-1]}</span></div>
+    <div class="md">${DOW_S.map(x=>`<span>${x}</span>`).join("")}</div>
+    <div class="mg">${g}</div>
+  </div>`;
+}
+// แผ่นรวม 12 เดือน 4x6 แนวตั้ง
+function buildYear(edit){
+  const el=document.createElement("section");
+  el.className="yr"+(edit?" edit":"");
+  let slots="";for(let i=0;i<cfg.yearN;i++)slots+=slotHTML(0,i,edit);
+  let months="";for(let m=1;m<=12;m++)months+=miniMonth(m);
+  el.innerHTML=`
+  <div class="photos">${slots}</div>
+  <div class="ytitle">
+    <div class="yy">${YEAR}</div>
+    <div class="yc"><b>ปฏิทิน ${BE}</b><small>丁未年 ปีมะแม • 二〇二七年</small></div>
+    <div class="yl">
+      <span><i class="sw-red"></i>อาทิตย์ / วันหยุด</span>
+      <span><i class="sw-cn"></i>เทศกาลจีน</span>
+      <span><i class="sw-loy"></i>ลอยกระทง</span>
+      <span><i class="sw-wp"></i>วันพระ</span>
+    </div>
+  </div>
+  <div class="m12">${months}</div>`;
+  return el;
+}
+// 1 แผ่นกระดาษตามรูปแบบที่เลือก
+function buildSheet(ms,edit){
+  if(cfg.layout==="year")return buildYear(edit);
+  if(cfg.layout==="full")return buildMonth(ms[0],edit,false);
+  const s=document.createElement("section");
+  s.className="sheet"+(edit?" edit":"");
+  ms.forEach(m=>{
+    if(m)s.appendChild(buildMonth(m,edit,true));
+    else{const b=document.createElement("div");b.className="half";s.appendChild(b)}
+  });
+  s.insertAdjacentHTML("beforeend",'<div class="cut"></div>');
+  return s;
+}
+function getSheets(){
+  if(cfg.layout==="year")return [[0]];
+  const sel=[...new Set(cfg.pick)].sort((a,b)=>a-b);
+  if(cfg.layout==="full")return sel.map(m=>[m]);
+  const out=[];for(let i=0;i<sel.length;i+=2)out.push([sel[i],sel[i+1]||null]);
+  return out;
+}
+function previewSheet(){
+  if(cfg.layout==="year")return [0];
+  if(cfg.layout==="full")return [curMonth];
+  const s=getSheets().find(x=>x.includes(curMonth));
+  if(s)return s;
+  const a=curMonth%2?curMonth:curMonth-1;return [a,a+1];
+}
+
+/* ================= ตัวอย่าง + ปุ่ม ================= */
+function renderPreview(){
+  const Y=isYear();
+  if(curSlot>=cfg.yearN)curSlot=cfg.yearN-1;
+  const box=$("preview");box.innerHTML="";
+  box.classList.toggle("land",cfg.layout==="mini");
+  const el=buildSheet(previewSheet(),true);box.appendChild(el);
+
+  el.querySelectorAll(".half[data-m]").forEach(h=>{
+    const m=+h.dataset.m;h.classList.toggle("cur",m===curMonth);
+    h.onclick=()=>{if(curMonth!==m){curMonth=m;renderPreview()}};
+  });
+  el.querySelectorAll(".slot").forEach(s=>{
+    const m=+s.dataset.m,i=+s.dataset.i;
+    if(m===0)s.classList.toggle("active",i===curSlot);
+    const focus=()=>{if(m===0)curSlot=i;else curMonth=m};
+    s.onclick=e=>{
+      e.stopPropagation();
+      const act=e.target.dataset.act;
+      focus();
+      if(act==="up")return pickFile(m,i,false);
+      if(act==="del"){photos[m][i]=null;save();renderPreview();setStatus(m===0?`ลบรูปช่อง ${i+1} แล้ว`:`ลบรูปเดือน ${m} แล้ว`);return}
+      renderPreview();shootOne(m,i);
+    };
+    s.ondragover=e=>{e.preventDefault();s.classList.add("drag")};
+    s.ondragleave=()=>s.classList.remove("drag");
+    s.ondrop=async e=>{
+      e.preventDefault();s.classList.remove("drag");
+      const f=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/"));
+      if(f){focus();await setFromFile(m,i,f)}
+    };
+  });
+
+  $("months").classList.toggle("hide",Y);
+  $("pickWrap").classList.toggle("hide",Y);
+  $("yearOpt").classList.toggle("hide",!Y);
+  $("yearN").value=cfg.yearN;
+
+  document.querySelectorAll("#months button").forEach(b=>{
+    const m=+b.dataset.m;b.classList.toggle("on",m===curMonth);b.classList.toggle("done",!!photos[m][0]);
+  });
+  document.querySelectorAll("#pick button").forEach(b=>{
+    const m=+b.dataset.m;b.classList.toggle("on",cfg.pick.includes(m));b.classList.toggle("has",!!photos[m][0]);
+  });
+  const lbl=Y?`ช่องรูป ${curSlot+1}/${cfg.yearN}`:TH[curMonth-1];
+  $("btnShoot").textContent=`📷 ถ่ายรูป (${lbl})`;
+  $("btnUp").textContent=`🖼 เลือกรูปจากเครื่อง (${lbl})`;
+  $("btnUpMany").textContent=Y?"🗂 เลือกหลายรูป → ไล่ใส่ทีละช่อง":"🗂 เลือกหลายรูป → ไล่ใส่ทีละเดือน";
+
+  if(Y){
+    const has=photos[0].slice(0,cfg.yearN).filter(Boolean).length;
+    $("pickInfo").innerHTML=`แผ่นรวมครบ 12 เดือน → 1 แผ่น (4×6 แนวตั้ง)<br>ช่องรูป ${cfg.yearN} ช่อง · ใส่รูปแล้ว ${has} ช่อง · คลิกช่องรูปเพื่อเลือกช่องที่จะถ่าย`;
+  }else{
+    const sh=getSheets();
+    let t=`เลือก ${cfg.pick.length} เดือน → ${sh.length} แผ่น (${cfg.layout==="mini"?"แนวนอน 2 เดือน/แผ่น":"แนวตั้ง 1 เดือน/แผ่น"})`;
+    if(cfg.layout==="mini"&&sh.length)
+      t+="<br>"+sh.map((s,k)=>`แผ่น ${k+1}: ${TH_S[s[0]-1]} + ${s[1]?TH_S[s[1]-1]:"(ว่าง)"}`).join(" • ");
+    $("pickInfo").innerHTML=t;
+  }
+  updateCam();
+}
+function buildMonths(){
+  const w=$("months");
+  for(let m=1;m<=12;m++){const b=document.createElement("button");b.textContent=m;b.dataset.m=m;
+    b.onclick=()=>{curMonth=m;renderPreview()};w.appendChild(b)}
+}
+function buildPick(){
+  const w=$("pick");
+  for(let m=1;m<=12;m++){const b=document.createElement("button");b.textContent=TH_S[m-1];b.dataset.m=m;
+    b.onclick=()=>{cfg.pick=cfg.pick.includes(m)?cfg.pick.filter(x=>x!==m):[...cfg.pick,m];saveCfg();renderPreview()};
+    w.appendChild(b)}
+  $("pickAll").onclick=()=>{cfg.pick=[1,2,3,4,5,6,7,8,9,10,11,12];saveCfg();renderPreview()};
+  $("pickNone").onclick=()=>{cfg.pick=[];saveCfg();renderPreview()};
+  $("pickCur").onclick=()=>{cfg.pick=[curMonth];saveCfg();renderPreview()};
+  $("pickPhoto").onclick=()=>{cfg.pick=[...Array(12)].map((_,i)=>i+1).filter(m=>photos[m][0]);saveCfg();renderPreview()};
+  document.querySelectorAll("input[name=layout]").forEach(r=>{
+    r.checked=r.value===cfg.layout;
+    r.onchange=()=>{cfg.layout=r.value;saveCfg();renderPreview()};
+  });
+  $("yearN").onchange=e=>{cfg.yearN=+e.target.value;saveCfg();renderPreview()};
+}
+function buildFilters(){
+  const w=$("filters");
+  FILTERS.forEach((f,i)=>{const c=document.createElement("button");c.className="chip"+(i===0?" on":"");c.textContent=f.n;
+    c.onclick=()=>{curFilter=i;[...w.children].forEach((x,j)=>x.classList.toggle("on",j===i))};w.appendChild(c)});
+}
+
+/* ---------- pixel filters (ใช้ได้ใน Safari ที่ไม่มี ctx.filter) ---------- */
+function matrix(name,v){
+  const mix=(A,k)=>A.map((a,i)=>{const id=i%4===0&&i<9?1:0;return id+(a-id)*k});
+  const rows=m=>[m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0];
+  if(name==="brightness")return[v,0,0,0,0,v,0,0,0,0,v,0];
+  if(name==="contrast"){const o=127.5*(1-v);return[v,0,0,o,0,v,0,o,0,0,v,o]}
+  if(name==="grayscale")return rows(mix([.2126,.7152,.0722,.2126,.7152,.0722,.2126,.7152,.0722],Math.min(v,1)));
+  if(name==="sepia")return rows(mix([.393,.769,.189,.349,.686,.168,.272,.534,.131],Math.min(v,1)));
+  if(name==="saturate")return rows([.213+.787*v,.715-.715*v,.072-.072*v,.213-.213*v,.715+.285*v,.072-.072*v,.213-.213*v,.715-.715*v,.072+.928*v]);
+  const c=Math.cos(v*Math.PI/180),n=Math.sin(v*Math.PI/180); // hue-rotate
+  return rows([.213+c*.787-n*.213,.715-c*.715-n*.715,.072-c*.072+n*.928,
+    .213-c*.213+n*.143,.715+c*.285+n*.140,.072-c*.072-n*.283,
+    .213-c*.213-n*.787,.715-c*.715+n*.715,.072+c*.928+n*.072]);
+}
+function filterPixels(ctx,w,h,f){
+  if(!f||(!f.duo&&f.css==="none"))return;
+  const im=ctx.getImageData(0,0,w,h),d=im.data;
+  if(f.duo){
+    const {dark,light,lo,hi,grain}=f.duo,cell=Math.max(1,Math.round(w/400));
+    for(let i=0;i<d.length;i+=4){
+      const px=(i/4)%w,py=(i/4/w)|0;
+      const r=Math.sin((px/cell|0)*12.9898+(py/cell|0)*78.233)*43758.5453;
+      const g=.299*d[i]+.587*d[i+1]+.114*d[i+2]+(r-Math.floor(r)-.5)*grain;
+      const t=Math.max(0,Math.min(1,(g-lo)/(hi-lo)));
+      for(let k=0;k<3;k++)d[i+k]=dark[k]+(light[k]-dark[k])*t;
+    }
+  }else{
+    const steps=[...f.css.matchAll(/([a-z-]+)\(([-\d.]+)/g)].map(a=>matrix(a[1],+a[2]));
+    for(let i=0;i<d.length;i+=4){
+      let r=d[i],g=d[i+1],b=d[i+2];
+      for(const m of steps){
+        const R=m[0]*r+m[1]*g+m[2]*b+m[3],G=m[4]*r+m[5]*g+m[6]*b+m[7],B=m[8]*r+m[9]*g+m[10]*b+m[11];
+        r=R<0?0:R>255?255:R;g=G<0?0:G>255?255:G;b=B<0?0:B>255?255:B;
+      }
+      d[i]=r;d[i+1]=g;d[i+2]=b;
+    }
+  }
+  ctx.putImageData(im,0,0);
+}
+// ครอปแบบ object-fit:cover → กลับด้าน (ถ้าเลือก) → ใส่ฟิลเตอร์
+function drawCover(c,src,srcW,srcH,mirror,filter){
+  const W=c.width,H=c.height,x=c.getContext("2d",{willReadFrequently:true});
+  const vr=srcW/srcH,tr=W/H;
+  let sw,sh,sx,sy;
+  if(vr>tr){sh=srcH;sw=sh*tr;sx=(srcW-sw)/2;sy=0}
+  else{sw=srcW;sh=sw/tr;sx=0;sy=(srcH-sh)/2}
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);
+  x.save();if(mirror){x.translate(W,0);x.scale(-1,1)}
+  x.drawImage(src,sx,sy,sw,sh,0,0,W,H);x.restore();
+  filterPixels(x,W,H,filter);
+}
+function drawFrame(c){
+  const v=$("video");
+  drawCover(c,v,v.videoWidth,v.videoHeight,$("mirror").checked,FILTERS[curFilter]);
+}
+// ปรับกรอบกล้องให้สัดส่วนตรงกับช่องรูปที่กำลังจะถ่าย
+let camR=0;
+function updateCam(){
+  const r=slotRatio(target().m);
+  if(Math.abs(r-camR)<.001)return;camR=r;
+  const h=Math.min(384/r,340);
+  $("cam").style.width=Math.round(h*r)+"px";
+  $("cam").style.aspectRatio=String(r);
+  const [w,hh]=capSize(r,460);$("live").width=w;$("live").height=hh;
+}
+let lastDraw=0;
+function drawLive(t){
+  if($("video").videoWidth&&t-lastDraw>50){lastDraw=t;drawFrame($("live"))}
+  requestAnimationFrame(drawLive);
+}
+
+/* ================= กล้อง ================= */
+let stream=null,facing="user";
+async function startCam(){
+  try{
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}},audio:false});
+    $("video").srcObject=stream;$("camMsg").style.display="none";
+  }catch(e){
+    $("camMsg").innerHTML="เปิดกล้องไม่ได้<br>ตรวจสอบว่าเปิดผ่าน https หรือ localhost และกดอนุญาตกล้องแล้ว<br>(ยังใช้ปุ่ม 🖼 เลือกรูปจากเครื่องได้)";
+  }
+}
+$("btnFlip").onclick=()=>{facing=facing==="user"?"environment":"user";startCam()};
+
+async function countdown(){
+  const n=+$("timer").value;
+  for(let i=n;i>0;i--){$("count").textContent=i;await wait(1000)}
+  $("count").textContent="";
+}
+function snap(r){
+  if(!$("video").videoWidth)return null;
+  const [w,h]=capSize(r,1200);
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  drawFrame(c);
+  return c.toDataURL("image/jpeg",.92);
+}
+async function flash(){const f=$("flash");f.style.transition="none";f.style.opacity=1;await wait(30);f.style.transition="opacity .35s";f.style.opacity=0}
+async function shootSlot(m,i){
+  await countdown();await flash();
+  const d=snap(slotRatio(m));if(!d){setStatus("ยังไม่มีภาพจากกล้อง");return false}
+  photos[m][i]=d;save();renderPreview();return true;
+}
+async function shootOne(m,i){
+  if(busy)return;busy=true;setStatus(m===0?`ถ่ายใหม่ ช่อง ${i+1}…`:`ถ่ายใหม่ เดือน ${m}…`);
+  await shootSlot(m,i);setStatus("เรียบร้อย");busy=false;
+}
+function advanceFrom(m,i){
+  if(!$("auto").checked)return;
+  if(m===0){if(curSlot===i&&i<cfg.yearN-1)curSlot++}
+  else if(curMonth===m&&m<12)curMonth++;
+}
+$("btnShoot").onclick=async()=>{
+  if(busy)return;busy=true;$("btnShoot").disabled=true;
+  const {m,i}=target();
+  setStatus("เตรียมโพสท่า!");
+  const ok=await shootSlot(m,i);
+  if(ok){await wait(900);setStatus(m===0?`ช่อง ${i+1} เสร็จแล้ว`:`เดือน ${m} เสร็จแล้ว`);advanceFrom(m,i);renderPreview()}
+  busy=false;$("btnShoot").disabled=false;
+};
+
+/* ================= ใส่รูปจากเครื่อง ================= */
+function loadImg(f){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(f),im=new Image();
+    im.onload=()=>{URL.revokeObjectURL(u);res(im)};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("เปิดรูปไม่ได้"))};
+    im.src=u;
+  });
+}
+async function fileToPhoto(f,r){
+  const im=await loadImg(f);
+  const [w,h]=capSize(r,1200);
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  drawCover(c,im,im.naturalWidth,im.naturalHeight,false,$("upFilter").checked?FILTERS[curFilter]:null);
+  return c.toDataURL("image/jpeg",.92);
+}
+async function setFromFile(m,i,f,advance){
+  if(busy)return;busy=true;setStatus("กำลังใส่รูป…");
+  try{
+    photos[m][i]=await fileToPhoto(f,slotRatio(m));await save();
+    setStatus(m===0?`ใส่รูปช่อง ${i+1} แล้ว`:`ใส่รูปเดือน ${m} แล้ว`);
+    if(advance)advanceFrom(m,i);
+  }catch(err){setStatus("เปิดไฟล์รูปนี้ไม่ได้ (ลองใช้ JPG / PNG)")}
+  busy=false;renderPreview();
+}
+let upTarget=null;
+function pickFile(m,i,advance){upTarget={m,i,advance};$("fileOne").value="";$("fileOne").click()}
+$("btnUp").onclick=()=>{const t=target();pickFile(t.m,t.i,true)};
+$("fileOne").onchange=async e=>{
+  const f=e.target.files[0];
+  if(f&&upTarget)await setFromFile(upTarget.m,upTarget.i,f,upTarget.advance);
+};
+$("btnUpMany").onclick=()=>{$("fileMany").value="";$("fileMany").click()};
+$("fileMany").onchange=async e=>{
+  const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  if(!files.length||busy)return;busy=true;
+  const Y=isYear();
+  let k=Y?curSlot:curMonth,n=0;
+  const max=Y?cfg.yearN-1:12;
+  for(const f of files){
+    if(k>max)break;
+    setStatus(`ใส่รูป ${f.name} → ${Y?"ช่อง "+(k+1):"เดือน "+k}…`);
+    try{
+      if(Y)photos[0][k]=await fileToPhoto(f,slotRatio(0));
+      else photos[k][0]=await fileToPhoto(f,slotRatio(k));
+      k++;n++;
+    }catch(err){}
+  }
+  await save();busy=false;renderPreview();
+  setStatus(`ใส่รูปแล้ว ${n} ${Y?"ช่อง":"เดือน"}${files.length>n?` (เกิน/เปิดไม่ได้ ${files.length-n} ไฟล์)`:""}`);
+};
+
+$("btnClear").onclick=()=>{
+  if(!confirm("ล้างภาพทั้งหมด (ทุกเดือน + แผ่นรวม 12 เดือน)?"))return;
+  photos={};normPhotos();curSlot=0;save();renderPreview();
+};
+
+/* ================= ส่งออก PDF / JPG / พิมพ์ ================= */
+const SCALE=3.125; // 96px/in → 300dpi
+function lock(on){["btnPdf","btnJpg","btnPrint","btnShoot"].forEach(id=>$(id).disabled=on)}
+function needSheets(){
+  const s=getSheets();
+  if(!s.length){setStatus("ยังไม่ได้เลือกเดือนที่จะบันทึก");return null}
+  return s;
+}
+const fname=ms=>isYear()?"calendar-2570-12months-1page"
+  :`calendar-2570-${cfg.layout==="mini"?"mini-":""}${ms.filter(Boolean).map(m=>String(m).padStart(2,"0")).join("-")}`;
+async function renderSheets(sheets){
+  await document.fonts.ready;
+  const off=$("offscreen");off.innerHTML="";
+  const out=[];
+  for(let k=0;k<sheets.length;k++){
+    setStatus(`กำลังสร้างแผ่น ${k+1}/${sheets.length}…`);
+    const el=buildSheet(sheets[k],false);off.appendChild(el);
+    await wait(60);
+    out.push(await html2canvas(el,{scale:SCALE,backgroundColor:"#fffdf8",useCORS:true,logging:false}));
+    off.removeChild(el);
+  }
+  return out;
+}
+$("btnPdf").onclick=async()=>{
+  const sheets=needSheets();if(!sheets||busy)return;
+  busy=true;lock(true);
+  try{
+    const cs=await renderSheets(sheets);
+    const land=cfg.layout==="mini",W=land?6:4,H=land?4:6,ori=land?"landscape":"portrait";
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({unit:"in",format:[W,H],orientation:ori});
+    cs.forEach((c,i)=>{if(i)pdf.addPage([W,H],ori);pdf.addImage(c.toDataURL("image/jpeg",.95),"JPEG",0,0,W,H)});
+    const name=sheets.length===1?fname(sheets[0]):`calendar-2570${land?"-mini":""}-${cfg.pick.length}months`;
+    pdf.save(name+".pdf");
+    setStatus(`บันทึก PDF เรียบร้อย (${sheets.length} แผ่น)`);
+  }catch(e){console.error(e);setStatus("สร้าง PDF ไม่สำเร็จ: "+e.message)}
+  busy=false;lock(false);
+};
+$("btnJpg").onclick=async()=>{
+  const sheets=needSheets();if(!sheets||busy)return;
+  busy=true;lock(true);
+  try{
+    const cs=await renderSheets(sheets);
+    for(let k=0;k<cs.length;k++){
+      setStatus(`กำลังดาวน์โหลด ${k+1}/${cs.length}…`);
+      const blob=await new Promise(r=>cs[k].toBlob(r,"image/jpeg",.95));
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname(sheets[k])+".jpg";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+      await wait(500);
+    }
+    setStatus(`บันทึก JPG เรียบร้อย (${cs.length} ไฟล์)`);
+  }catch(e){console.error(e);setStatus("บันทึก JPG ไม่สำเร็จ: "+e.message)}
+  busy=false;lock(false);
+};
+$("btnPrint").onclick=async()=>{
+  const sheets=needSheets();if(!sheets||busy)return;
+  await document.fonts.ready;
+  const land=cfg.layout==="mini";
+  $("pageStyle").textContent=`@page{size:${land?"6in 4in":"4in 6in"};margin:0}`;
+  const pa=$("printArea");pa.innerHTML="";
+  sheets.forEach(ms=>pa.appendChild(buildSheet(ms,false)));
+  document.body.classList.add("printing");
+  await wait(300);window.print();
+  document.body.classList.remove("printing");pa.innerHTML="";
+};
+
+/* ================= เริ่มต้น ================= */
+(async()=>{
+  await loadPhotos();
+  buildMonths();buildFilters();buildPick();renderPreview();
+  startCam();requestAnimationFrame(drawLive);
+})();
+</script>
+</body>
+</html>
